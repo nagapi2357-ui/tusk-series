@@ -1,0 +1,62 @@
+[PASS] sieve sopfr matches direct factorisation for n=1..5000 and random n up to 1e6
+
+== Table 1 (original printed values, n = 2..31) ==
+computed: 2:2 3:1 4:1 5:1 6:0 7:2 8:-1 9:0 10:1 11:4 12:-4 13:6 14:-4 15:-1 16:0 17:9 18:-9 19:11 20:-10 21:1 22:3 23:10 24:-14 25:1 26:5 27:-6 28:2 29:18 30:-19 31:21
+entries differing from original Table 1: [2]
+[PASS] only T(2) differs, and T(2) = 2 = sopfr(2)-sopfr(1) = 2-0
+
+== Counterexample to original Theorem 6 ==
+T(2)=2, T(4)=1 = sopfr(4)-sopfr(3) = 4-3
+[PASS] T(4) != T(2)
+T(kn) = T(n) fails in 8965 of 8991 pairs (k=2..10, n=2..1000)
+
+== Example in replacement Section 3 ==
+T(11)=4, T(21)=1, T(22)=3, sum=4
+[PASS] T(11)=4 and T(21)+T(22)=1+3=4
+
+== Generalised Theorem 6: sum_{j=k(n-1)+1}^{kn} T(j) = T(n) ==
+  k= 2: n=2..100000: holds for all n
+  k= 3: n=2..100000: holds for all n
+  k= 4: n=2..100000: holds for all n
+  k= 5: n=2..100000: holds for all n
+  k= 6: n=2..100000: holds for all n
+  k= 7: n=2..100000: holds for all n
+  k= 8: n=2..100000: holds for all n
+  k= 9: n=2..100000: holds for all n
+  k=10: n=2..100000: holds for all n
+[PASS] generalised Theorem 6 holds for k=2..10 and n up to 1e5 (k*n <= 1e6)
+
+== Octave iteration: sum over 2^r(n-1) < j <= 2^r n equals T(n) ==
+[PASS] r = 1..7 octave steps
+
+== Corollary: sum_{j=n+1}^{kn} T(j) = sopfr(k) ==
+  k= 1: n=1..100000: holds (sopfr(k)=0)
+  k= 2: n=1..100000: holds (sopfr(k)=2)
+  k= 3: n=1..100000: holds (sopfr(k)=3)
+  k= 4: n=1..100000: holds (sopfr(k)=4)
+  k= 5: n=1..100000: holds (sopfr(k)=5)
+  k= 6: n=1..100000: holds (sopfr(k)=5)
+  k= 7: n=1..100000: holds (sopfr(k)=7)
+  k= 8: n=1..100000: holds (sopfr(k)=6)
+  k= 9: n=1..100000: holds (sopfr(k)=6)
+  k=10: n=1..100000: holds (sopfr(k)=7)
+[PASS] corollary holds for k=1..10, n up to 1e5
+[PASS] sum of T from n+1 through 2n equals 2 for all n=1..500000
+
+== Proposition 3 ==
+[PASS] sopfr(m) <= m for all m = 1..1000000
+[PASS] sopfr(p-1) < p for every prime p, 2 <= p <= 1000000 (78498 primes)
+[PASS] T(p) = p - sopfr(p-1) > 0 for every prime 3 <= p <= 1e6
+  p=3: p-1=2 is prime, sopfr(2)=2 < 3, T(3)=1  (original proof's 'p-1 is composite' fails here)
+  primes p<=1e6 with p-1 prime (so original proof's premise fails): 1; first few [3]
+  sopfr(m) = m for m in 2..49: [2, 3, 4, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47] (the primes)
+
+== Proposition 5 side values quoted in text ==
+  T(18)=-9, sopfr(18)=8; T(30)=-19, sopfr(30)=10
+[PASS] T(18) = 8-17 = -9 and T(30) = 10-29 = -19
+
+== Remark 10 side check: first differences of Omega ==
+  DeltaOmega(2)=1, DeltaOmega(4)=1
+[PASS] aggregated relation also holds for Delta Omega (illustrates 'not unique to sopfr')
+
+OVERALL: ALL CHECKS PASSED

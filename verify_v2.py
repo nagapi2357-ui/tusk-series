@@ -1,134 +1,120 @@
 #!/usr/bin/env python3
-"""verify_v2.py — Numerical verification of the Tusk Series paper (v2).
+"""Independent verification of every number touched by, or depending on, the
+Theorem 6 correction in Tusk Series v2. Uses a smallest-prime-factor sieve."""
+import numpy as np
 
-Checks:
-  1. Table 1 values n = 2..31
-  2. Theorem 6: sum of k consecutive terms = T(n)
-  3. Octave relation: T(2n-1) + T(2n) = T(n)
-  4. Corollary: sum from n+1 to kn = sopfr(k)
-  5. Proposition 3: T(p) > 0 for every prime p >= 2
-  6. Remark 4: T(p) = (p-3)/2 for safe primes p = 2q+1 with q prime
-  7. Standard deviation of first N terms
+NMAX = 1_000_000
+spf = np.zeros(NMAX + 1, dtype=np.int64)
+for i in range(2, int(NMAX**0.5) + 1):
+    if spf[i] == 0:
+        m = np.arange(i * i, NMAX + 1, i)
+        unset = spf[m] == 0
+        spf[m[unset]] = i
+primes_mask = spf == 0
+primes_mask[:2] = False
 
-All verified: Nagapi (2026-12-30).
-"""
+sopfr = np.zeros(NMAX + 1, dtype=np.int64)  # sopfr(1) = 0
+for n in range(2, NMAX + 1):
+    p = n if spf[n] == 0 else spf[n]
+    sopfr[n] = p + sopfr[n // p]
 
-from math import isqrt, sqrt
+def T(n):
+    return int(sopfr[n] - sopfr[n - 1])
 
+ok = True
+def check(label, cond):
+    global ok
+    ok = ok and bool(cond)
+    print(f"[{'PASS' if cond else 'FAIL'}] {label}")
 
-def sopfr(n: int) -> int:
-    """Sum of prime factors of n counted with multiplicity. sopfr(1) = 0."""
-    if n <= 1:
-        return 0
-    s, p = 0, 2
-    while p * p <= n:
-        while n % p == 0:
-            s += p
-            n //= p
-        p += 1
-    if n > 1:
-        s += n
+def sopfr_direct(n):
+    s, m, d = 0, n, 2
+    while d * d <= m:
+        while m % d == 0:
+            s += d; m //= d
+        d += 1
+    if m > 1:
+        s += m
     return s
+check("sieve sopfr matches direct factorisation for n=1..5000 and random n up to 1e6",
+      all(sopfr[n] == sopfr_direct(n) for n in range(1, 5001)) and
+      all(sopfr[n] == sopfr_direct(int(n)) for n in np.random.default_rng(1).integers(2, NMAX, 300)))
 
+print("\n== Table 1 (original printed values, n = 2..31) ==")
+orig_table = {2:1, 3:1, 4:1, 5:1, 6:0, 7:2, 8:-1, 9:0, 10:1, 11:4, 12:-4, 13:6, 14:-4, 15:-1, 16:0,
+              17:9, 18:-9, 19:11, 20:-10, 21:1, 22:3, 23:10, 24:-14, 25:1, 26:5, 27:-6, 28:2, 29:18, 30:-19, 31:21}
+computed = {n: T(n) for n in range(2, 32)}
+print("computed:", " ".join(f"{n}:{computed[n]}" for n in range(2, 32)))
+diffs = [n for n in orig_table if orig_table[n] != computed[n]]
+print("entries differing from original Table 1:", diffs)
+check("only T(2) differs, and T(2) = 2 = sopfr(2)-sopfr(1) = %d-%d" % (sopfr[2], sopfr[1]),
+      diffs == [2] and computed[2] == 2 and len(orig_table) == 30)
 
-def T(n: int) -> int:
-    """First difference of sopfr: T(n) = sopfr(n) - sopfr(n-1)."""
-    return sopfr(n) - sopfr(n - 1)
+print("\n== Counterexample to original Theorem 6 ==")
+print(f"T(2)={T(2)}, T(4)={T(4)} = sopfr(4)-sopfr(3) = {sopfr[4]}-{sopfr[3]}")
+check("T(4) != T(2)", T(4) != T(2))
+viol = sum(1 for k in range(2, 11) for n in range(2, 1001) if T(k * n) != T(n))
+tot = 9 * 999
+print(f"T(kn) = T(n) fails in {viol} of {tot} pairs (k=2..10, n=2..1000)")
 
+print("\n== Example in replacement Section 3 ==")
+print(f"T(11)={T(11)}, T(21)={T(21)}, T(22)={T(22)}, sum={T(21)+T(22)}")
+check("T(11)=4 and T(21)+T(22)=1+3=4", T(11) == 4 and T(21) == 1 and T(22) == 3 and T(21) + T(22) == 4)
 
-def is_prime(n: int) -> bool:
-    if n < 2:
-        return False
-    for p in range(2, isqrt(n) + 1):
-        if n % p == 0:
-            return False
-    return True
+print("\n== Generalised Theorem 6: sum_{j=k(n-1)+1}^{kn} T(j) = T(n) ==")
+allgood = True
+for k in range(2, 11):
+    nmax = min(100_000, NMAX // k)
+    n = np.arange(2, nmax + 1)
+    block = sopfr[k * n] - sopfr[k * (n - 1)]
+    good = np.array_equal(block, sopfr[n] - sopfr[n - 1])
+    allgood &= good
+    print(f"  k={k:2d}: n=2..{nmax}: {'holds for all n' if good else 'FAILS'}")
+check("generalised Theorem 6 holds for k=2..10 and n up to 1e5 (k*n <= 1e6)", allgood)
 
+print("\n== Octave iteration: sum over 2^r(n-1) < j <= 2^r n equals T(n) ==")
+g = True
+for r in range(1, 8):
+    k = 2 ** r
+    n = np.arange(2, NMAX // k + 1)
+    g &= np.array_equal(sopfr[k * n] - sopfr[k * (n - 1)], sopfr[n] - sopfr[n - 1])
+check("r = 1..7 octave steps", g)
 
-def verify_table1():
-    expected = {
-        2: 2, 3: 1, 4: 1, 5: 1, 6: 0, 7: 2, 8: -1, 9: 0, 10: 1,
-        11: 4, 12: -4, 13: 6, 14: -4, 15: -1, 16: 0, 17: 9, 18: -9,
-        19: 11, 20: -10, 21: 1, 22: 3, 23: 10, 24: -14, 25: 1, 26: 5,
-        27: -6, 28: 2, 29: 18, 30: -19, 31: 21,
-    }
-    errors = []
-    for n, v in expected.items():
-        got = T(n)
-        if got != v:
-            errors.append(f"T({n}): expected {v}, got {got}")
-    return errors
+print("\n== Corollary: sum_{j=n+1}^{kn} T(j) = sopfr(k) ==")
+c = True
+for k in range(1, 11):
+    nmax = min(100_000, NMAX // k)
+    n = np.arange(1, nmax + 1)
+    good = np.array_equal(sopfr[k * n] - sopfr[n], np.full(len(n), sopfr[k]))
+    c &= good
+    print(f"  k={k:2d}: n=1..{nmax}: {'holds' if good else 'FAILS'} (sopfr(k)={sopfr[k]})")
+check("corollary holds for k=1..10, n up to 1e5", c)
+n = np.arange(1, 500_001)
+check("sum of T from n+1 through 2n equals 2 for all n=1..500000", np.all(sopfr[2 * n] - sopfr[n] == 2))
 
+print("\n== Proposition 3 ==")
+P = np.nonzero(primes_mask[:NMAX + 1])[0]
+P3 = P[P >= 3]
+check(f"sopfr(m) <= m for all m = 1..{NMAX}", np.all(sopfr[1:] <= np.arange(1, NMAX + 1)))
+check(f"sopfr(p-1) < p for every prime p, 2 <= p <= {NMAX} ({len(P)} primes)", np.all(sopfr[P - 1] < P))
+check("T(p) = p - sopfr(p-1) > 0 for every prime 3 <= p <= 1e6", np.all(P3 - sopfr[P3 - 1] > 0))
+print(f"  p=3: p-1=2 is prime, sopfr(2)={sopfr[2]} < 3, T(3)={T(3)}  (original proof's 'p-1 is composite' fails here)")
+comp_fail = [int(p) for p in P3 if primes_mask[p - 1]]
+print(f"  primes p<=1e6 with p-1 prime (so original proof's premise fails): {len(comp_fail)}; first few {comp_fail[:8]}")
+eq = [int(m) for m in range(2, 50) if sopfr[m] == m]
+print(f"  sopfr(m) = m for m in 2..49: {eq} (the primes)")
 
-def verify_theorem6(max_k=10, max_n=50):
-    errors = []
-    for n in range(2, max_n + 1):
-        for k in range(1, max_k + 1):
-            lhs = sum(T(j) for j in range(k * (n - 1) + 1, k * n + 1))
-            rhs = T(n)
-            if lhs != rhs:
-                errors.append(f"Thm6 k={k} n={n}: {lhs} != {rhs}")
-    return errors
+print("\n== Proposition 5 side values quoted in text ==")
+print(f"  T(18)={T(18)}, sopfr(18)={sopfr[18]}; T(30)={T(30)}, sopfr(30)={sopfr[30]}")
+check("T(18) = 8-17 = -9 and T(30) = 10-29 = -19", T(18) == -9 and sopfr[18] == 8 and T(30) == -19 and sopfr[30] == 10)
 
+print("\n== Remark 10 side check: first differences of Omega ==")
+Omega = np.zeros(NMAX + 1, dtype=np.int64)
+for n in range(2, NMAX + 1):
+    Omega[n] = 1 + Omega[n // (n if spf[n] == 0 else spf[n])]
+dO = lambda n: int(Omega[n] - Omega[n - 1])
+print(f"  DeltaOmega(2)={dO(2)}, DeltaOmega(4)={dO(4)}")
+g = all(sum(dO(j) for j in range(k*(n-1)+1, k*n+1)) == dO(n) for k in range(2, 8) for n in range(2, 500))
+check("aggregated relation also holds for Delta Omega (illustrates 'not unique to sopfr')", g)
 
-def verify_corollary(max_k=10, max_n=50):
-    errors = []
-    for n in range(1, max_n + 1):
-        for k in range(2, max_k + 1):
-            lhs = sum(T(j) for j in range(n + 1, k * n + 1))
-            rhs = sopfr(k)
-            if lhs != rhs:
-                errors.append(f"Corollary k={k} n={n}: {lhs} != {rhs}")
-    return errors
-
-
-def verify_prop3(limit=1000):
-    errors = []
-    for p in range(2, limit + 1):
-        if is_prime(p) and T(p) <= 0:
-            errors.append(f"Prop3: T({p}) = {T(p)} <= 0")
-    return errors
-
-
-def verify_remark4(limit=1000):
-    errors = []
-    for p in range(5, limit + 1):
-        if not is_prime(p):
-            continue
-        q = (p - 1) // 2
-        if (p - 1) == 2 * q and is_prime(q):
-            expected = (p - 3) // 2
-            got = T(p)
-            if got != expected:
-                errors.append(f"Remark4: p={p} safe prime, T(p)={got} != (p-3)/2={expected}")
-    return errors
-
-
-def statistics(N=10_000):
-    vals = [T(n) for n in range(2, N + 1)]
-    mean = sum(vals) / len(vals)
-    var = sum((v - mean) ** 2 for v in vals) / len(vals)
-    return mean, sqrt(var), min(vals), max(vals)
-
-
-if __name__ == "__main__":
-    print("Verifying Tusk Series v2 paper claims...")
-    
-    for label, errors in [
-        ("Table 1", verify_table1()),
-        ("Theorem 6", verify_theorem6()),
-        ("Corollary", verify_corollary()),
-        ("Proposition 3", verify_prop3()),
-        ("Remark 4", verify_remark4()),
-    ]:
-        status = "PASS" if not errors else f"FAIL ({len(errors)} errors)"
-        print(f"  {label}: {status}")
-        for e in errors[:5]:
-            print(f"    {e}")
-
-    mean, std, lo, hi = statistics(10_000)
-    print(f"\nStatistics (N=10,000):")
-    print(f"  mean = {mean:.6f}  (telescopes to sopfr(N)/(N-1))")
-    print(f"  std  = {std:.1f}")
-    print(f"  min  = {lo},  max = {hi}")
-    print("\nAll claims verified. Paper is correct.")
+print("\nOVERALL:", "ALL CHECKS PASSED" if ok else "SOME CHECKS FAILED")

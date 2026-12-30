@@ -1,0 +1,19 @@
+[PASS] T(p) = (p-3)/2 for all 2469 safe primes p <= 500000
+[PASS] 13, 17, 29, 31 are not safe primes
+  odd primes <= 50000: 5132, median T(p)/p = 0.9823, mean = 0.9205, share >= 0.993 = 0.303
+  odd primes <= 500000: 41537, median T(p)/p = 0.9934, mean = 0.9403, share >= 0.993 = 0.510
+  Table 7, N = 50000: 0.5000, 0.3333, 0.4000
+  Table 7, N = 100000: 0.5000, 0.3333, 0.4000
+  Table 7, N = 200000: 0.5000, 0.3333, 0.4000
+  Table 7, N = 500000: 0.5000, 0.3333, 0.4000
+[PASS] telescoping sum equals sopfr(M) for all M <= N
+[PASS] sopfr(M) = M only for primes and M = 4
+  cumulative mean at N = 4: 1.33333
+  cumulative mean at N = 99991: 1.00001
+  cumulative mean at N = 100000: 0.00035
+  cumulative mean at N = 500000: 0.00008
+  median |T(n)|, 2 <= n <= 500000: 10309
+  median |T(n)|/n: 0.060
+  median sopfr(n)/n: 0.013
+  mean sopfr(n) / (pi^2 N / (12 log N)): 1.098
+ALL CHECKS PASSED
